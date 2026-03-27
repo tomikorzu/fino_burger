@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+/* MUI handles theming via CSS variables — minimal global styles */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Prevent FOUC with MUI CSS variables */
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

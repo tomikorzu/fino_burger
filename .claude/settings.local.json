@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pnpm --version)",
+      "Bash(pnpm init:*)",
+      "Bash(pnpm install:*)",
+      "Bash(pnpm create:*)",
+      "Bash(printf \"Yes\\\\nYes\\\\n\")",
+      "Bash(yes)",
+      "Bash(pnpm dlx:*)",
+      "Bash(pnpm --filter web add @mui/material @mui/material-nextjs @emotion/react @emotion/styled @emotion/cache gsap @gsap/react zustand react-hook-form @hookform/resolvers zod)",
+      "Bash(pnpm --filter web add @mui/icons-material)",
+      "Bash(pnpm --filter web add @fino-burger/design-tokens@workspace:* @fino-burger/shared@workspace:*)",
+      "Bash(pnpm --filter web build)",
+      "Bash(grep -r TypographyOptions /Users/tkorzusehec/Documents/freelance/fino_burger/apps/web/node_modules/@mui/material/ --include=*.d.ts -l)",
+      "Bash(mv useGsapReveal.ts useGsapReveal.hook.ts)",
+      "Bash(mv useGsapTimeline.ts useGsapTimeline.hook.ts)",
+      "Bash(mv useScrollDirection.ts useScrollDirection.hook.ts)",
+      "Bash(mv useThemeStore.ts useThemeStore.store.ts)",
+      "Bash(mv useUIStore.ts useUIStore.store.ts)",
+      "Bash(mv ThemeProvider.tsx ThemeProvider.provider.tsx)",
+      "Bash(mv GsapProvider.tsx GsapProvider.provider.tsx)",
+      "Bash(mv AppProviders.tsx AppProviders.provider.tsx)"
+    ]
+  }
+}

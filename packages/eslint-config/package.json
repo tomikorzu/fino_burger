@@ -1,0 +1,11 @@
+{
+  "name": "@fino-burger/eslint-config",
+  "version": "0.0.0",
+  "private": true,
+  "main": "index.js",
+  "devDependencies": {
+    "eslint": "latest",
+    "typescript-eslint": "latest",
+    "@eslint/js": "latest"
+  }
+}

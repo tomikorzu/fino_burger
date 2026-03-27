@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  # ─── PostgreSQL ─────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - '5432:5432'
+    environment:
+      POSTGRES_USER: finoburger
+      POSTGRES_PASSWORD: finoburger_dev
+      POSTGRES_DB: finoburger_api
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/init-strapi-db.sql:/docker-entrypoint-initdb.d/01-strapi.sql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U finoburger']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ─── Redis ──────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ─── Adminer (DB GUI - solo dev) ────────────────────
+  adminer:
+    image: adminer
+    restart: unless-stopped
+    ports:
+      - '8080:8080'
+    depends_on:
+      - postgres
+
+volumes:
+  postgres_data:
