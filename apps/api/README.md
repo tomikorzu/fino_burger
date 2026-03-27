@@ -1,98 +1,143 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Fino Burger — API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+> Backend service for the Fino Burger restaurant platform. Handles authentication, menu management, orders, reservations, reviews, and more.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+**Status:** Under development — skeleton structure created.
 
-## Description
+## Stack
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+| Technology | Version | Role |
+|------------|---------|------|
+| NestJS | 11 | Application framework |
+| Prisma | 7 | ORM / database toolkit |
+| PostgreSQL | 16 | Primary database |
+| Redis | 7 | Caching and session store |
+| JWT | — | Authentication (access + refresh tokens) |
+| Swagger | — | API documentation |
 
-## Project setup
+## Target Architecture
 
-```bash
-$ pnpm install
+```
+src/
+├── main.ts              → Bootstrap (Helmet, CORS, versioning, Swagger, pipes)
+├── app.module.ts        → Root module
+├── common/              → Decorators, filters, guards, interceptors, pipes
+├── config/              → ConfigModule with Joi validation
+├── prisma/              → Global PrismaModule
+├── modules/
+│   ├── auth/            → Login, register, refresh, logout (JWT)
+│   ├── users/           → User CRUD
+│   ├── menu/            → Menu items CRUD
+│   ├── categories/      → Menu categories
+│   ├── reservations/    → Table reservations
+│   ├── orders/          → Order management
+│   ├── contact/         → Contact form submissions
+│   ├── reviews/         → Customer reviews
+│   ├── upload/          → S3 file upload (presigned URLs)
+│   └── health/          → Health check endpoint
+└── mail/                → Email templates (Handlebars)
 ```
 
-## Compile and run the project
+## API Design
+
+- All endpoints are served under `/api/v1/`.
+- Versioning is URI-based (e.g., `/api/v1/menu`).
+- Interactive documentation is available at `/api/docs` (Swagger UI).
+- Every response follows a standard envelope via `TransformInterceptor`.
+- Paginated endpoints accept `?page=1&limit=20` query parameters.
+
+## Authentication Flow
+
+| Step | Endpoint | Behavior |
+|------|----------|----------|
+| 1 | `POST /api/v1/auth/login` | Returns an access token in the body and a refresh token as an httpOnly cookie. |
+| 2 | `POST /api/v1/auth/refresh` | Rotates the refresh token (old token is invalidated). |
+| 3 | `POST /api/v1/auth/logout` | Invalidates the refresh token stored in the database. |
+
+- Access tokens expire after **15 minutes**.
+- Refresh tokens expire after **7 days**, are stored as httpOnly cookies, and are hashed in the database.
+- Public endpoints are marked with the `@Public()` decorator to bypass the JWT guard.
+
+## Roles and Permissions
+
+| Role | Permissions |
+|------|-------------|
+| `SUPER_ADMIN` | Full access to every resource. Can create and manage admin accounts. |
+| `ADMIN` | Can manage menu items, reservations, orders, reviews, and regular users. |
+| `STAFF` | Can view and update reservations and orders. Read-only access to other resources. |
+
+## Security
+
+| Measure | Detail |
+|---------|--------|
+| Helmet | Sets standard security headers on every response. |
+| CORS | Restricted to the `FRONTEND_URL` origin only. |
+| Rate limiting | 10 requests/min on auth routes, 60 requests/min globally. |
+| Password hashing | bcrypt with a cost factor of 12. |
+| Validation | Global `ValidationPipe` with `whitelist: true` and `forbidNonWhitelisted: true`. |
+| Error handling | Prisma exception filter prevents database error details from leaking to clients. |
+| Input sanitization | User-generated content (reviews, contact messages) is sanitized with `sanitize-html`. |
+| File uploads | S3 bucket is private; files are served exclusively via presigned URLs. |
+| Environment | All variables are validated at startup using Joi. |
+
+## Database (Prisma)
+
+- Schema location: `prisma/schema.prisma`
+- **Field naming:** camelCase in TypeScript, snake_case in the database (mapped via `@map`).
+- **Primary keys:** `cuid()` — URL-safe, sortable, shorter than UUID.
+- **Money fields:** `Decimal(10, 2)` — never use floating-point types for currency.
+
+### Common Commands
 
 ```bash
-# development
-$ pnpm run start
+# Run pending migrations (development)
+pnpm --filter api prisma migrate dev
 
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+# Regenerate the Prisma client after schema changes
+pnpm --filter api prisma generate
 ```
 
-## Run tests
+## Environment Variables
+
+Copy the `.env.example` file at the monorepo root and fill in the required values. Key variables for the API:
+
+| Variable | Description | Example |
+|----------|-------------|---------|
+| `DATABASE_URL` | PostgreSQL connection string | `postgresql://finoburger:finoburger_dev@localhost:5432/finoburger` |
+| `REDIS_URL` | Redis connection string | `redis://localhost:6379` |
+| `JWT_ACCESS_SECRET` | Secret for signing access tokens | *(random string)* |
+| `JWT_REFRESH_SECRET` | Secret for signing refresh tokens | *(random string)* |
+| `FRONTEND_URL` | Allowed CORS origin | `http://localhost:3000` |
+| `AWS_S3_BUCKET` | S3 bucket name for uploads | `fino-burger-uploads` |
+| `AWS_REGION` | AWS region | `eu-central-1` |
+| `MAIL_HOST` | SMTP host for outbound email | `smtp.example.com` |
+
+> **Never commit `.env` files.** Environment variables are validated at startup — the app will refuse to start if required values are missing.
+
+## Scripts
+
+Run from the monorepo root:
 
 ```bash
-# unit tests
-$ pnpm run test
-
-# e2e tests
-$ pnpm run test:e2e
-
-# test coverage
-$ pnpm run test:cov
+pnpm dev:api                   # Start in development mode (watch)
+pnpm --filter api build        # Compile to dist/
+pnpm --filter api start:prod   # Run compiled build
+pnpm --filter api lint         # Lint with ESLint
+pnpm --filter api test         # Run unit tests
 ```
+
+## Local Infrastructure
+
+```bash
+docker-compose up -d   # Start PostgreSQL + Redis + Adminer
+```
+
+| Service | URL / Port |
+|---------|------------|
+| PostgreSQL | `localhost:5432` |
+| Redis | `localhost:6379` |
+| Adminer (DB GUI) | `http://localhost:8080` |
 
 ## Deployment
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+The API is deployed as a Docker container on **AWS EC2 t2.micro** (free tier, 12 months). The production database runs on **AWS RDS db.t3.micro** (PostgreSQL, free tier).

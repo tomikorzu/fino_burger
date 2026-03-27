@@ -1,61 +1,125 @@
-# 🚀 Getting started with Strapi
+# Fino Burger — CMS
 
-Strapi comes with a full featured [Command Line Interface](https://docs.strapi.io/dev-docs/cli) (CLI) which lets you scaffold and manage your project in seconds.
+> Content management system for the Fino Burger restaurant website. Manages editorial content that is fetched at build time by the Next.js frontend.
 
-### `develop`
+**Status:** Under development — Strapi installed, content types to be defined.
 
-Start your Strapi application with autoReload enabled. [Learn more](https://docs.strapi.io/dev-docs/cli#strapi-develop)
+## Stack
 
-```
-npm run develop
-# or
-yarn develop
-```
+| Technology | Version | Role |
+|------------|---------|------|
+| Strapi | 5.40 | Headless CMS |
+| React | 18 | Admin panel UI |
+| Node.js | >= 20 | Runtime |
+| PostgreSQL | 16 | Database (separate from the API database) |
 
-### `start`
+## Content Responsibility
 
-Start your Strapi application with autoReload disabled. [Learn more](https://docs.strapi.io/dev-docs/cli#strapi-start)
+The platform splits content ownership between Strapi and NestJS. Strapi is responsible for **editorial content only** — anything that a marketing or content team would manage.
 
-```
-npm run start
-# or
-yarn start
-```
+| Strapi (editorial) | NestJS API (transactional) |
+|---------------------|---------------------------|
+| Hero sections and banners | Menu items and prices |
+| About page content | User accounts |
+| Promotions and offers | Orders |
+| Gallery images | Reservations |
+| FAQ entries | Contact form submissions |
+| Team members | Customer reviews |
+| Location info and hours | |
+| Site-wide settings | |
 
-### `build`
+## Connection Pattern
 
-Build your admin panel. [Learn more](https://docs.strapi.io/dev-docs/cli#strapi-build)
-
-```
-npm run build
-# or
-yarn build
-```
-
-## ⚙️ Deployment
-
-Strapi gives you many possible deployment options for your project including [Strapi Cloud](https://cloud.strapi.io). Browse the [deployment section of the documentation](https://docs.strapi.io/dev-docs/deployment) to find the best solution for your use case.
+Understanding how data flows between services is critical for working on this project:
 
 ```
-yarn strapi deploy
+Next.js (web)
+  ├── Build time (SSG / ISR) ──→ Strapi     (editorial content)
+  └── Runtime (client-side)  ──→ NestJS API (transactional data)
+
+Mobile app (Expo)
+  └── Runtime ──→ NestJS API only
 ```
 
-## 📚 Learn more
+- **Next.js** fetches Strapi content at **build time** using Static Site Generation (SSG) or Incremental Static Regeneration (ISR). Editorial content changes require a rebuild or revalidation to appear on the website.
+- **Next.js** fetches the NestJS API at **runtime** for dynamic, transactional data (menu, orders, reservations, etc.).
+- The **mobile app** communicates exclusively with the NestJS API. It never calls Strapi directly.
 
-- [Resource center](https://strapi.io/resource-center) - Strapi resource center.
-- [Strapi documentation](https://docs.strapi.io) - Official Strapi documentation.
-- [Strapi tutorials](https://strapi.io/tutorials) - List of tutorials made by the core team and the community.
-- [Strapi blog](https://strapi.io/blog) - Official Strapi blog containing articles made by the Strapi team and the community.
-- [Changelog](https://strapi.io/changelog) - Find out about the Strapi product updates, new features and general improvements.
+## Getting Started
 
-Feel free to check out the [Strapi GitHub repository](https://github.com/strapi/strapi). Your feedback and contributions are welcome!
+### Prerequisites
 
-## ✨ Community
+- Node.js >= 20
+- pnpm (installed at the monorepo root)
+- Docker and Docker Compose (for PostgreSQL)
 
-- [Discord](https://discord.strapi.io) - Come chat with the Strapi community including the core team.
-- [Forum](https://forum.strapi.io/) - Place to discuss, ask questions and find answers, show your Strapi project and get feedback or just talk with other Community members.
-- [Awesome Strapi](https://github.com/strapi/awesome-strapi) - A curated list of awesome things related to Strapi.
+### Setup
 
----
+1. Start the local database infrastructure:
 
-<sub>🤫 Psst! [Strapi is hiring](https://strapi.io/careers).</sub>
+   ```bash
+   docker-compose up -d
+   ```
+
+   This creates two PostgreSQL databases: `finoburger` (for the API) and `finoburger_strapi` (for the CMS). The Strapi database is initialized by `docker/init-strapi-db.sql`.
+
+2. Start the CMS in development mode:
+
+   ```bash
+   pnpm dev:cms
+   ```
+
+3. Open the admin panel at [http://localhost:1337/admin](http://localhost:1337/admin).
+
+4. On the first run, Strapi will prompt you to create a Super Admin account. Fill in the form and save the credentials securely.
+
+## Environment Variables
+
+Strapi uses its own environment configuration. Key variables:
+
+| Variable | Description | Example |
+|----------|-------------|---------|
+| `HOST` | Strapi host | `0.0.0.0` |
+| `PORT` | Strapi port | `1337` |
+| `DATABASE_CLIENT` | Database driver | `postgres` |
+| `DATABASE_HOST` | Database host | `localhost` |
+| `DATABASE_PORT` | Database port | `5432` |
+| `DATABASE_NAME` | Database name | `finoburger_strapi` |
+| `DATABASE_USERNAME` | Database user | `finoburger` |
+| `DATABASE_PASSWORD` | Database password | `finoburger_dev` |
+| `APP_KEYS` | Comma-separated app keys (security) | *(random strings)* |
+| `API_TOKEN_SALT` | Salt for API token hashing | *(random string)* |
+| `ADMIN_JWT_SECRET` | JWT secret for admin panel | *(random string)* |
+| `JWT_SECRET` | JWT secret for Content API | *(random string)* |
+
+> **Never commit `.env` files.** Copy `.env.example` and fill in the values for your local environment.
+
+## Scripts
+
+Run from the monorepo root:
+
+```bash
+pnpm dev:cms                    # Start in development mode (with auto-reload)
+pnpm --filter cms build         # Build the admin panel and server
+pnpm --filter cms start         # Start in production mode
+pnpm --filter cms strapi        # Access the Strapi CLI directly
+```
+
+## Local Infrastructure
+
+| Service | URL / Port | Notes |
+|---------|------------|-------|
+| Strapi Admin Panel | `http://localhost:1337/admin` | Content management UI |
+| Strapi Content API | `http://localhost:1337/api` | REST endpoints for content |
+| PostgreSQL | `localhost:5432` | Database: `finoburger_strapi` |
+
+## Deployment
+
+The CMS is deployed as a Docker container on **AWS EC2 t2.micro** (free tier, 12 months). Media uploads are stored in **AWS S3** and served through **AWS CloudFront**.
+
+### Production Considerations
+
+- Generate strong, unique values for `APP_KEYS`, `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, and `JWT_SECRET`.
+- Configure S3 as the upload provider in `config/plugins.ts` for production.
+- Enable transfer tokens or API tokens for the Next.js build process to fetch content.
+- Set up a webhook in Strapi to trigger a Vercel rebuild when content is published.
